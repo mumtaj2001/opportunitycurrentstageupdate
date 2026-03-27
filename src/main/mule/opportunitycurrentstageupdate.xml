@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core" xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd">
+	<flow name="opportunitycurrentstageupdateFlow" doc:id="6c1e9ab6-d8c6-45c1-9315-fdf36d4d5e67" >
+		<http:listener doc:name="Listener" doc:id="80aa0a2e-9c3b-46df-a3a3-483b2013e6d8" config-ref="HTTP_Listener_config" path="/updateOpp"/>
+		<logger level="INFO" doc:name="Logger" doc:id="1cfafce0-4355-4c8f-bbb1-1f66a63de7cb" message="#[payload]"/>
+		<salesforce:query doc:name="Query" doc:id="2a4bafad-04f2-42f8-ae61-ffbd194c3c40" config-ref="Salesforce_Config">
+			<salesforce:salesforce-query ><![CDATA[SELECT Id, StageName FROM Opportunity]]></salesforce:salesforce-query>
+		</salesforce:query>
+		<logger level="INFO" doc:name="Logger" doc:id="5322d590-e4af-4ebc-ad76-5afd100eb6a3" message="#[payload]"/>
+		<ee:transform doc:name="Transform Message" doc:id="b6c8340a-b257-4b75-984c-90623b7c98b2" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/java
+---
+payload map ((opp) -> {
+	Id: opp.Id,
+	Current_State__c: opp.StageName match{
+        case "Prospecting"          -> "In progress"
+        case "Closed Won"           -> "success"
+        case "Negotiation/Review"   -> "In Review"
+        case "Proposal/Price Quote" -> "Financial Discussion"
+        else                        -> opp.Current_Stage__c
+	}
+})]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<salesforce:update doc:name="Update" doc:id="3b2d44aa-7b1d-4750-a303-39a7446a4893" config-ref="Salesforce_Config" type="Opportunity" />
+		<ee:transform doc:name="Transform Message" doc:id="3a88c687-5e9e-4984-8c4e-cdea15644d44" >
+			<ee:message >
+				<ee:set-payload ><![CDATA[%dw 2.0
+output application/json
+---
+{
+    "status": "success",
+    "message": "Current_Stage__c updated for all Opportunities"
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+	</flow>
+</mule>
